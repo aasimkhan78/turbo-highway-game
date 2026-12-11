@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Turbo Highway - Car Racing</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Arial,sans-serif;color:#fff;touch-action:none}
+#game{display:block;width:100vw;height:100vh;background:#287a35}
+#hud{position:fixed;top:12px;left:0;right:0;display:flex;justify-content:space-between;padding:0 14px;pointer-events:none;z-index:2}
+.pill{background:#07131dcc;border:1px solid #ffffff35;border-radius:14px;padding:8px 12px;font-weight:700;font-size:14px;box-shadow:0 3px 12px #0005}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#06131dcc,#06131df2);z-index:4;padding:20px}
+.panel{width:min(420px,100%);text-align:center;background:#142638;border:1px solid #ffffff30;border-radius:24px;padding:26px 22px;box-shadow:0 18px 50px #0009}
+h1{margin:0 0 8px;font-size:34px;color:#ffd54a;letter-spacing:1px}p{color:#d6e3ee;line-height:1.5}
+button{border:0;border-radius:14px;background:#ffca28;color:#17212b;font-weight:900;font-size:18px;padding:14px 24px;min-width:145px}
+#controls{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:0 24px;z-index:3;pointer-events:none}
+.ctrl{pointer-events:auto;width:76px;height:64px;border-radius:18px;background:#07131dcc;color:#fff;border:1px solid #ffffff55;font-size:28px;font-weight:bold;user-select:none}
+.small{font-size:12px;color:#9fb4c7}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="pill">🏁 SCORE: <span id="score">0</span></div><div class="pill">🪙 COINS: <span id="coins">0</span></div><div class="pill">⚡ LEVEL: <span id="level">1</span></div></div>
+<div id="controls"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+<div id="overlay"><div class="panel"><h1> TURBO HIGHWAY </h1><p>ट्रैफिक से बचें, सिक्के इकट्ठा करें और अपना हाई स्कोर बनाएं!</p><p class="small">मोबाइल: ◀ ▶ बटन दबाएं<br>कंप्यूटर: ← → एरो की दबाएं</p><button id="start">गेम शुरू करें</button><p class="small">एक फ्री HTML5 गेम</p></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),coinsEl=document.getElementById('coins'),levelEl=document.getElementById('level'),overlay=document.getElementById('overlay'),startBtn=document.getElementById('start');
+let W,H,roadW,roadX,player,traffic,coins,score,coinCount,speed,spawnT,coinT,roadOffset,running=false,last=0,keys={};
+function resize(){W=canvas.width=innerWidth*devicePixelRatio;H=canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);W=innerWidth;H=innerHeight;roadW=Math.min(W*.78,460);roadX=(W-roadW)/2;if(player){player.y=H*.78;player.x=Math.max(roadX+12,Math.min(roadX+roadW-12,player.x));}}
+addEventListener('resize',resize);resize();
+function reset(){player={x:W/2,y:H*.78,w:36,h:62};traffic=[];coins=[];score=0;coinCount=0;speed=5;spawnT=0;coinT=0;roadOffset=0;scoreEl.textContent=0;coinsEl.textContent=0;levelEl.textContent=1;}
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
+function car(x,y,w,h,color,playerCar=false){rounded(x-w/2+3,y-h/2+4,w,h,8,'#0005');rounded(x-w/2,y-h/2,w,h,8,color);rounded(x-w/2+6,y-h/2+10,w-12,h*.25,5,playerCar?'#bde9ff':'#c9e5ef');rounded(x-w/2+6,y+h/2-h*.29,w-12,h*.16,4,'#202d39');ctx.fillStyle='#ffe8a1';ctx.fillRect(x-w/2+3,y-h/2+4,5,5);ctx.fillRect(x+w/2-8,y-h/2+4,5,5);ctx.fillStyle='#ff4b4b';ctx.fillRect(x-w/2+3,y+h/2-8,5,5);ctx.fillRect(x+w/2-8,y+h/2-8,5,5);}
+function drawRoad(dt){ctx.fillStyle='#287a35';ctx.fillRect(0,0,W,H);for(let y=-40;y<H;y+=70){ctx.fillStyle='#226d30';ctx.fillRect(12,y+roadOffset%70,5,24);ctx.fillRect(W-18,y+roadOffset%70,5,24);}
+ctx.fillStyle='#343a40';ctx.fillRect(roadX,0,roadW,H);ctx.fillStyle='#f4d35e';ctx.fillRect(roadX+7,0,4,H);ctx.fillRect(roadX+roadW-11,0,4,H);
+ctx.strokeStyle='#ffffffb8';ctx.lineWidth=4;ctx.setLineDash([30,26]);ctx.lineDashOffset=-roadOffset;for(let i=1;i<3;i++){ctx.beginPath();ctx.moveTo(roadX+roadW*i/3,0);ctx.lineTo(roadX+roadW*i/3,H);ctx.stroke();}ctx.setLineDash([]);roadOffset=(roadOffset+speed*dt*.06)%56;}
+function draw(){ctx.clearRect(0,0,W,H);drawRoad(16);for(const c of coins){ctx.fillStyle='#ffcf33';ctx.beginPath();ctx.arc(c.x,c.y,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff2a6';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#9b6400';ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText('$',c.x,c.y+4);}for(const t of traffic)car(t.x,t.y,38,62,t.color);car(player.x,player.y,player.w,player.h,'#16a6ff',true);}
+function endGame(){running=false;overlay.style.display='flex';overlay.querySelector('h1').textContent='GAME OVER';overlay.querySelector('p').innerHTML=`आपका स्कोर: <b>${Math.floor(score)}</b><br>इकट्ठे सिक्के: <b>${coinCount}</b>`;startBtn.textContent='फिर से खेलें';}
+function update(dt){if(!running)return;const step=dt/16.67;speed=5+Math.min(8,score/450);score+=step*speed*.12;scoreEl.textContent=Math.floor(score);levelEl.textContent=1+Math.floor(score/500);
+const move=5.8*step;if(keys.left)player.x-=move;if(keys.right)player.x+=move;player.x=Math.max(roadX+28,Math.min(roadX+roadW-28,player.x));
+spawnT+=dt;coinT+=dt;if(spawnT>Math.max(430,1050-score*.25)){spawnT=0;const lane=Math.floor(Math.random()*3);traffic.push({x:roadX+roadW*(lane+.5)/3,y:-50,color:['#e74c3c','#9b59b6','#f39c12','#ecf0f1'][Math.floor(Math.random()*4)]});}
+if(coinT>850){coinT=0;coins.push({x:roadX+roadW*(.18+Math.random()*.64),y:-20});}
+for(const t of traffic)t.y+=speed*step;for(const c of coins)c.y+=speed*step;
+traffic=traffic.filter(t=>t.y<H+80);coins=coins.filter(c=>c.y<H+30);
+for(const t of traffic){if(Math.abs(t.x-player.x)<31&&Math.abs(t.y-player.y)<51){endGame();return;}}
+coins=coins.filter(c=>{if(Math.hypot(c.x-player.x,c.y-player.y)<30){coinCount++;coinsEl.textContent=coinCount;score+=50;return false;}return true;});
+draw();}
+function loop(ts){if(!last)last=ts;const dt=Math.min(40,ts-last);last=ts;update(dt);requestAnimationFrame(loop);}
+function begin(){reset();overlay.style.display='none';running=true;last=0;}
+startBtn.addEventListener('click',begin);
+function hold(id,dir){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[dir]=true;});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>keys[dir]=false));}
+hold('left','left');hold('right','right');
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;});
+reset();draw();requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
